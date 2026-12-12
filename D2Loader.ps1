@@ -1991,21 +1991,21 @@ Function SetWindowLocations { # Move windows to preferred location/layout
 }
 Function EnableDisableVideosMod { #Creates mods\DisableVideos in the game folder with blank files for whichever videos are being skipped and returns the launch argument to use it.
 	$ModRoot = "$GamePath\mods\DisableVideos\DisableVideos.mpq"
-	$VideoRoot = "$ModRoot\data\hd\global\video"
-	$IntroVideos = "blizzardlogos","logoanim"
-	$CutsceneVideos = "d2intro","act2\act02start","act3\act03start","act4\act04start","act4\act04end","d2x_intro","act5\d2x_out"
+	#Videos in 'hd\global' are for resurrected graphics, videos in 'global' are for legacy graphics.
+	$IntroVideos = "hd\global\video\blizzardlogos","hd\global\video\logoanim","global\video\bliznorth","global\video\new_bliz"
+	$CutsceneVideos = "d2intro","act2\act02start","act3\act03start","act4\act04start","act4\act04end","d2x_intro","act5\d2x_out" | ForEach-Object {"hd\global\video\$_","global\video\$_"}
 	$VideosToSkip = @()
 	if ($Config.SkipIntros -eq $true){$VideosToSkip += $IntroVideos}
 	if ($Config.SkipCutscenes -eq $true){$VideosToSkip += $CutsceneVideos}
 	try {
-		New-Item -ItemType Directory -Force -Path "$VideoRoot\act2","$VideoRoot\act3","$VideoRoot\act4","$VideoRoot\act5","$ModRoot\data\global" -ErrorAction Stop | Out-Null
+		New-Item -ItemType Directory -Force -Path "$ModRoot\data\global" -ErrorAction Stop | Out-Null
 		Set-Content -Path "$ModRoot\modinfo.json" -Value '{"name":"DisableVideos","savepath":"../"}' -ErrorAction Stop
 		$GameBuild = (Get-Command "$GamePath\D2R.exe" -ErrorAction Stop).FileVersionInfo.FileVersion.Split(".")[-1]
 		Set-Content -Path "$ModRoot\data\global\dataversionbuild.txt" -Value $GameBuild -NoNewline -Encoding ascii -ErrorAction Stop #Without this the game shows a 'Data version mismatch detected' screen on launch.
 		ForEach ($Video in $IntroVideos + $CutsceneVideos){
-			$BlankFileExists = Test-Path "$VideoRoot\$Video.webm"
-			if ($Video -in $VideosToSkip -and -not $BlankFileExists){New-Item -ItemType File -Path "$VideoRoot\$Video.webm" -ErrorAction Stop | Out-Null}
-			elseif ($Video -notin $VideosToSkip -and $BlankFileExists){Remove-Item -Path "$VideoRoot\$Video.webm" -ErrorAction Stop} #Option has since been disabled, remove blank file so the real video plays.
+			$BlankFile = "$ModRoot\data\$Video.webm"
+			if ($Video -in $VideosToSkip -and -not (Test-Path $BlankFile)){New-Item -ItemType File -Force -Path $BlankFile -ErrorAction Stop | Out-Null} #Force creates any missing folders.
+			elseif ($Video -notin $VideosToSkip -and (Test-Path $BlankFile)){Remove-Item -Path $BlankFile -ErrorAction Stop} #Option has since been disabled, remove blank file so the real video plays.
 		}
 	}
 	catch {
