@@ -880,7 +880,7 @@ Function ValidationAndSetup {
 		$XML = Get-Content "$Script:WorkingDirectory\Config.xml"
 		$Pattern = "</ForceWindowedMode>"
 		$Replacement = "</ForceWindowedMode>`n`n`t<!--Skip the logo videos when launching the game. Creates a small mod (mods\DisableVideos) in your game folder containing blank videos and launches the game with '-mod DisableVideos'.`n`t"
-		$Replacement += "Not used for accounts that already have a '-mod' in their CustomLaunchArguments. The game will show a 'Data version mismatch' warning on launch, which can be ignored by clicking Continue.-->`n`t"
+		$Replacement += "Not used for accounts that already have a '-mod' in their CustomLaunchArguments.-->`n`t"
 		$Replacement += "<SkipIntros>False</SkipIntros>" #add option to config file if it doesn't exist.
 		UpdateXML -Pattern $Pattern -Replacement $Replacement -XML $XML -Pause
 	}
@@ -890,7 +890,7 @@ Function ValidationAndSetup {
 		Write-Host " Added this missing option into the config.xml file :)`n" -foregroundcolor green
 		$XML = Get-Content "$Script:WorkingDirectory\Config.xml"
 		$Pattern = "</SkipIntros>"
-		$Replacement = "</SkipIntros>`n`n`t<!--Skip the story cutscenes (the opening cinematic and the ones between acts). Works the same way as SkipIntros (same mod folder, same warning on launch) and can be used with or without it.-->`n`t"
+		$Replacement = "</SkipIntros>`n`n`t<!--Skip the story cutscenes (the opening cinematic and the ones between acts). Works the same way as SkipIntros (same mod folder) and can be used with or without it.-->`n`t"
 		$Replacement += "<SkipCutscenes>False</SkipCutscenes>" #add option to config file if it doesn't exist.
 		UpdateXML -Pattern $Pattern -Replacement $Replacement -XML $XML -Pause
 	}
@@ -1998,8 +1998,10 @@ Function EnableDisableVideosMod { #Creates mods\DisableVideos in the game folder
 	if ($Config.SkipIntros -eq $true){$VideosToSkip += $IntroVideos}
 	if ($Config.SkipCutscenes -eq $true){$VideosToSkip += $CutsceneVideos}
 	try {
-		New-Item -ItemType Directory -Force -Path "$VideoRoot\act2","$VideoRoot\act3","$VideoRoot\act4","$VideoRoot\act5" -ErrorAction Stop | Out-Null
+		New-Item -ItemType Directory -Force -Path "$VideoRoot\act2","$VideoRoot\act3","$VideoRoot\act4","$VideoRoot\act5","$ModRoot\data\global" -ErrorAction Stop | Out-Null
 		Set-Content -Path "$ModRoot\modinfo.json" -Value '{"name":"DisableVideos","savepath":"../"}' -ErrorAction Stop
+		$GameBuild = (Get-Command "$GamePath\D2R.exe" -ErrorAction Stop).FileVersionInfo.FileVersion.Split(".")[-1]
+		Set-Content -Path "$ModRoot\data\global\dataversionbuild.txt" -Value $GameBuild -NoNewline -Encoding ascii -ErrorAction Stop #Without this the game shows a 'Data version mismatch detected' screen on launch.
 		ForEach ($Video in $IntroVideos + $CutsceneVideos){
 			$BlankFileExists = Test-Path "$VideoRoot\$Video.webm"
 			if ($Video -in $VideosToSkip -and -not $BlankFileExists){New-Item -ItemType File -Path "$VideoRoot\$Video.webm" -ErrorAction Stop | Out-Null}
@@ -2604,7 +2606,7 @@ Function Options {
 			$CurrentState = "Disabled"
 		}
 		$XMLChanged = OptionSubMenu -ConfigName $ConfigName -OptionsList $Options -Current $CurrentState `
-		-Description "NOTE: With this enabled the game shows a 'Data version mismatch detected' screen when it starts. This is expected and harmless, just click 'Continue'. The game shows it because it doesn't recognise the data version of the mod.`n`n$DescriptionSubText`nThis creates a small mod (mods\DisableVideos) in your game folder containing blank videos and launches the game with '-mod DisableVideos'.`nThis isn't applied to accounts that already use '-mod' in their CustomLaunchArguments." `
+		-Description "$DescriptionSubText`nThis creates a small mod (mods\DisableVideos) in your game folder containing blank videos and launches the game with '-mod DisableVideos'.`nThis isn't applied to accounts that already use '-mod' in their CustomLaunchArguments." `
 		-OptionsText "    Choose '$X[38;2;255;165;000;22m1$X[0m' to $OptionsSubText`n"
 	}
 	ElseIf ($Option -eq "t" -and $AllowTokenConfigMenuOption -eq $True){
@@ -5159,10 +5161,6 @@ Function Processing {
 		}
 		if (($Config.SkipIntros -eq $true -or $Config.SkipCutscenes -eq $true) -and $arguments -notmatch "-mod\s"){#Skip videos using a mod containing blank video files.
 			$arguments = $arguments + " " + (EnableDisableVideosMod | Select-Object -Last 1)
-			if ($Script:SkipVideosNoteShown -ne $True){
-				FormatFunction -text "SkipIntros/SkipCutscenes is enabled. The game will show a 'Data version mismatch detected' screen on start. This is expected and harmless, just click 'Continue'." -indents 1
-				$Script:SkipVideosNoteShown = $True
-			}
 		}
 		$Script:PW = $Null
 		$Script:Token = $Null
